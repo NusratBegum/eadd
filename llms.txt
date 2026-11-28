@@ -1,0 +1,30 @@
+# EADD
+
+> EADD (Enhanced Adversarial Drift Detection) is a Python package that detects feature drift, a change in the distribution P(X) of a model's input data, in a stream of unlabelled rows, and says which features changed. Install with `pip install eadd`. It is the detector of an M.Sc. thesis at Mahidol University (2026) and an IEEE JCSSE 2026 paper.
+
+Use EADD when a user has tabular data in arrival order (logs, sensor readings, model inputs over time) and asks whether or when the data changed, or which features changed. Do not use it for labelled concept drift (a change in P(y|X)), for univariate series, or for raw images or text.
+
+## Quick use
+
+- Command line: `eadd detect data.csv --columns a b c --json` prints one JSON object per alarm: `t` (row index, 0-based, counting data rows), `auc`, `p_value`, `null_draws`, `features` (percent share of the attribution, largest first). Every chosen column must be numeric. Rows must be oldest first.
+- Python: `from eadd import EADD; d = EADD(seed=0)`; call `d.update({"a": 1.0, "b": 2.0})` per row; it returns True on an alarm; then `d.get_last_report()`.
+- MCP: `uvx --from "eadd[mcp]" eadd-mcp` starts a stdio MCP server with the tool `detect_drift(csv_path, columns=None, seed=0, reference_window=500, current_window=200, check_every=50)`. `eadd-mcp --http` serves streamable HTTP on port 8000.
+
+## How to read the output
+
+- No alarm before about row 750: the reference window (500 rows) and the current window (200 rows) must fill first. Streams shorter than about 1,000 rows give little information.
+- AUC: how well a classifier separates the reference window from the newest 200 rows; 0.5 means alike, 1.0 means fully separable. Only AUC >= 0.7 is tested, so very small shifts are not reported.
+- p_value: from comparing the AUC with AUCs of earlier windows of the same stream (history null), so normal autocorrelation does not cause alarms. An alarm means p <= 0.033 (two thirds of alpha 0.05) or an early stop.
+- features: TreeSHAP share of each feature in separating the windows. Report the top two or three to the user as "most changed"; they are the best place to look, not proof of cause.
+- After an alarm the detector restarts from the newest 200 rows, so several alarms mark several changes.
+
+## Settings (thesis defaults)
+
+Reference 500 (reservoir sample of all rows since the last alarm), current 200, check every 50 rows, AUC threshold 0.7, alpha 0.05, at most 199 null windows, LightGBM 50 trees, learning rate 0.1, 31 leaves, 5-fold out-of-fold AUC.
+
+## Docs
+
+- [README](https://github.com/NusratBegum/eadd#readme): install, usage, method, results
+- [Paper](https://ieeexplore.ieee.org/document/11596765)
+- [Thesis experiments](https://github.com/NusratBegum/unsupervised-concept-drift-detection)
+- [License](https://github.com/NusratBegum/eadd/blob/main/LICENSE): PolyForm Noncommercial 1.0.0

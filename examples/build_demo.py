@@ -17,24 +17,23 @@ OUT = Path(__file__).resolve().parent.parent / "demo" / "data.json"
 SETTINGS = dict(n_samples=6000, drift_at=3000, width=1000, n_features=5, n_drifting=2, shift=1.0)
 
 
-def run(pattern: str, seed: int = 0) -> dict:
+def run(pattern: str, seed: int = 3000) -> dict:
     stream, truth = drift_stream(pattern, seed=seed, **SETTINGS)
-    detector = EADD(seed=42)
+    detector = EADD(seed=3000)
     checks, detections = [], []
     started = time.perf_counter()
     for t, x in enumerate(stream):
-        n_before = len(detector.last_hpred_trend)
         drift = detector.update(x)
-        if len(detector.last_hpred_trend) > n_before:  # a test window was evaluated
+        if detector.steps_since_check == 0:  # a check ran on this sample
             checks.append([t, round(float(detector.last_auc), 3)])
         if drift:
             report = detector.get_last_report()
             detections.append({
                 "t": t,
-                "auc": round(float(report["auc"]), 3),
-                "p_value": round(float(report["p_value"]), 4),
-                "permutations": report["aspt_permutations_used"],
-                "top_features": {k: round(v, 1) for k, v in list(report["feature_importances"].items())[:3]},
+                "auc": round(report["auc"], 3),
+                "p_value": round(report["p_value"], 4),
+                "null_draws": report["null_draws"],
+                "top_features": {k: round(v, 1) for k, v in list(report["features"].items())[:3]},
             })
     return {
         "pattern": pattern,

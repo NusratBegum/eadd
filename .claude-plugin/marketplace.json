@@ -1,0 +1,15 @@
+{
+  "name": "eadd",
+  "description": "EADD: label-free feature drift detection for tabular data streams.",
+  "owner": {
+    "name": "Nusrat Begum",
+    "url": "https://github.com/NusratBegum"
+  },
+  "plugins": [
+    {
+      "name": "eadd",
+      "source": "./",
+      "description": "Label-free feature drift detection (EADD): MCP server and skill."
+    }
+  ]
+}

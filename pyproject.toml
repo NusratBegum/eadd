@@ -1,35 +1,54 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [project]
 name = "eadd"
 version = "1.0.0"
-description = "Enhanced Adversarial Drift Detection: unsupervised feature drift detection with a LightGBM classifier two-sample test, adaptive permutation testing and SHAP attribution"
+description = "Enhanced Adversarial Drift Detection: label-free feature drift detection for data streams, with a LightGBM two-sample test, a history null, sequential stopping and TreeSHAP feature ranking"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "PolyForm-Noncommercial-1.0.0" }
-authors = [{ name = "Nusrat Begum", email = "rupunzelnusrat5@gmail.com" }]
-keywords = ["concept drift", "data drift", "mlops", "monitoring", "two-sample test", "lightgbm", "shap"]
+license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Nusrat Begum" }]
+keywords = ["data drift", "concept drift", "drift detection", "mlops", "model monitoring", "two-sample test", "lightgbm", "shap", "mcp"]
 classifiers = [
-  "Programming Language :: Python :: 3",
-  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Science/Research",
+  "Intended Audience :: Developers",
+  "License :: Other/Proprietary License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: System :: Monitoring",
 ]
-dependencies = ["numpy>=1.23", "scikit-learn>=1.1", "lightgbm>=3.3"]
+dependencies = ["numpy>=1.23", "scikit-learn>=1.1", "lightgbm>=3.3", "shap>=0.42"]
 
 [project.optional-dependencies]
-shap = ["shap>=0.42"]
-dev = ["pytest>=8", "shap>=0.42"]
+mcp = ["mcp>=2.3"]
+
+[dependency-groups]
+dev = ["pytest>=8", "mcp>=2.3"]
+
+[project.scripts]
+eadd = "eadd.cli:main"
+eadd-mcp = "eadd.mcp_server:main"
 
 [project.urls]
+Homepage = "https://github.com/NusratBegum/eadd"
+Documentation = "https://github.com/NusratBegum/eadd#readme"
 Paper = "https://ieeexplore.ieee.org/document/11596765"
 Demo = "https://eadd-demo.vercel.app"
 Experiments = "https://github.com/NusratBegum/unsupervised-concept-drift-detection"
+Issues = "https://github.com/NusratBegum/eadd/issues"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/eadd"]
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE", "CITATION.cff", "llms.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+filterwarnings = ["ignore"]

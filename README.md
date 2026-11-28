@@ -2,75 +2,121 @@
 
 [![CI](https://github.com/NusratBegum/eadd/actions/workflows/ci.yml/badge.svg)](https://github.com/NusratBegum/eadd/actions/workflows/ci.yml)
 [![Paper](https://img.shields.io/badge/IEEE-JCSSE%202026-00629B)](https://ieeexplore.ieee.org/document/11596765)
+[![Python](https://img.shields.io/badge/python-3.10%E2%80%933.13-3776AB)](pyproject.toml)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-lightgrey)](LICENSE)
 
-Unsupervised feature drift detection for ML monitoring: EADD tells you **when** the input distribution of a model has changed and **which features** changed, without needing labels.
+EADD tells you **when** the input data of a machine learning model has changed and **which features** changed, without needing labels.
 
-**Live demo:** https://eadd-demo.vercel.app · **Paper:** [Enhanced Adversarial Drift Detection for MLOps Feature Monitoring (JCSSE 2026, IEEE)](https://ieeexplore.ieee.org/document/11596765)
+**[Live demo](https://eadd-demo.vercel.app)** · **[Paper (IEEE JCSSE 2026)](https://ieeexplore.ieee.org/document/11596765)** · **[Thesis experiments](https://github.com/NusratBegum/unsupervised-concept-drift-detection)**
 
-![Demo](docs/demo.png)
+![EADD demo: classifier AUC over a stream, with the alarm after the drift starts](docs/demo.png)
 
-This is the detector from my M.Sc. thesis at the Faculty of ICT, Mahidol University (*Feature Drift Detection via Discriminative Classification*, 2026), packaged as a standalone library. The full benchmark (8 detectors, 13 real-world streams) lives in [unsupervised-concept-drift-detection](https://github.com/NusratBegum/unsupervised-concept-drift-detection).
+This package is the detector of my M.Sc. thesis, *Enhanced Adversarial Drift Detection for MLOps Feature Monitoring* (Faculty of ICT, Mahidol University, 2026), with the settings of its final evaluation. A test in `tests/` checks that it raises the same alarms as the thesis code.
 
-## How it works
-
-```
-stream ─▶ reservoir-sampled reference W_ref (500) + sliding current W_cur (200)
-       ─▶ every 50 samples: LightGBM classifier two-sample test, 5-fold CV AUC
-       ─▶ AUC > 0.7 ?  ─▶ adaptive sequential permutation test (≤199 permutations, α = 0.05)
-       ─▶ p < α ?      ─▶ drift confirmed: TreeSHAP feature ranking, reset W_ref
-```
-
-1. **Classifier two-sample test:** if a classifier can separate reference from current samples (AUC well above 0.5), the distributions differ.
-2. **Reservoir-sampled reference:** a uniform sample of everything since the last drift. This long memory is what lets EADD catch slow gradual and incremental drift that sliding-window detectors miss.
-3. **Adaptive sequential permutation test (ASPT):** confirms an alarm with as few permutations as the evidence allows. A clear drift stops after 20 of 199.
-4. **TreeSHAP attribution:** ranks the features that drive the separation, so the alarm says where to look.
-5. **Prediction entropy** of the discriminator is tracked as an early-warning signal.
-
-## Usage
+## Install
 
 ```bash
-pip install "eadd[shap] @ git+https://github.com/NusratBegum/eadd"
+pip install eadd            # or: uv add eadd
+pip install "eadd[mcp]"     # adds the MCP server for AI assistants
 ```
+
+Until the first PyPI release, install from GitHub: `pip install "eadd[mcp] @ git+https://github.com/NusratBegum/eadd"`.
+
+## Use it
+
+**Command line.** The CSV file has a header row and one sample per row, oldest first.
+
+```bash
+eadd demo gradual                                  # synthetic stream, drift from sample 3,000
+eadd detect data.csv                               # every column must be numeric
+eadd detect data.csv --columns age income --json   # chosen columns, one JSON object per alarm
+```
+
+```
+drift at row 3799: AUC 0.71, p = 0.017; features: f1 38%, f0 31%, f2 11%, f4 10%, f3 10%
+```
+
+**Python.**
 
 ```python
 from eadd import EADD
 
-detector = EADD(seed=42)          # defaults match the thesis: 500/200 windows, AUC 0.7, 199 permutations
-for t, row in enumerate(stream):  # row: {"feature_name": value, ...}
+detector = EADD(seed=0)
+for row in stream:                      # row: {"feature_name": value, ...}
     if detector.update(row):
         report = detector.get_last_report()
-        print(t, report["auc"], report["p_value"], report["feature_importances"])
+        print(report["t"], report["auc"], report["p_value"], report["features"])
 ```
 
-`get_last_report()` returns the AUC, permutation p-value, permutations used, prediction entropy (and its trend), and the feature ranking in percent.
+`get_last_report()` gives the sample index `t`, the AUC, the p-value, the number of null windows drawn and each feature's share of the attribution in percent, largest first.
 
-## Results
+## How it works
 
-From the thesis (Chapter 4), which compares EADD with seven unsupervised detectors from the [Lukats et al. (2024)](https://link.springer.com/article/10.1007/s41060-024-00620-y) benchmark, including D3 and SPLL:
+![EADD pipeline](docs/pipeline.png)
 
-- **Synthetic drift:** EADD was the only detector to detect all four drift types (abrupt, gradual, incremental, recurring) with zero false alarms. D3 and SPLL missed gradual and incremental drift.
-- **13 real-world streams (3 seeds):** EADD detected more drift types than D3 (sign test p = 0.001). Where both detected a drift, D3 was faster (Wilcoxon p = 0.020).
-- **Stable streams:** EADD raised no false alarms; D3 with small windows (100/50) raised up to 87.4 false alarms on autocorrelated data.
-- **Ablation:** swapping D3's classifier for LightGBM did not close the gap, so the long-memory reference window, not the classifier, explains EADD's advantage on slow drift.
+Every 50 samples, EADD compares a **reference window** (500 samples) with the **current window** (the newest 200):
 
-The [live demo](https://eadd-demo.vercel.app) reproduces the synthetic setting with this package: `python examples/build_demo.py`.
+1. **Classifier two-sample test (C2ST).** A LightGBM classifier tries to tell the two windows apart. Its 5-fold out-of-fold AUC is the test statistic: 0.5 means the windows look alike, 1.0 means they are fully separable. Only an AUC of at least 0.7 is tested.
+2. **Reservoir reference.** The reference is a uniform sample of every sample since the last alarm (Algorithm R), not the samples just before the current window. A sliding reference moves along with gradual or incremental drift and stops seeing it; the reservoir does not.
+3. **History null and sequential stopping (ASPT).** The AUC is compared with the AUCs of earlier 200-sample windows of the same stream against the same reference. These null windows carry the stream's normal variation, such as autocorrelation, which shuffling the window labels would destroy. The test stops drawing null windows as soon as the decision is clear: after 59 draws with no exceedance it rejects; it accepts early when too many draws exceed the observed AUC.
+4. **TreeSHAP ranking.** After an alarm, TreeSHAP ranks the features that separate the two windows, so the alarm says where to look. The current window then becomes the new reference.
+
+EADD works on **multivariate tabular streams**: rows of numerical features that arrive in order, without labels. It uses the order only to form the windows and the null windows; it does not model the stream as a time series. Univariate streams and raw images or text were not evaluated.
+
+## Results from the thesis
+
+Final evaluation on 34 streams (21 with drift, the others without drift, 6 of them autocorrelated), 10 seeds each, against D3 and D3-LightGBM, a sliding-reference C2ST with the same classifier:
+
+| | EADD | D3-LightGBM | D3 |
+|---|---|---|---|
+| Recall, gradual or incremental drift (14 streams) | **1.00** | 0.53 | 0.48 |
+| Mean time to detection, gradual or incremental (samples) | **443** | 879 | 1,008 |
+| Mean time to detection, abrupt drift (samples) | **115** | 122 | 127 |
+| False alarms per 10,000 samples, autocorrelated streams without drift | **5.59** | 19.50 | 18.53 |
+
+- Sequential stopping drew 51.9 null windows per test instead of 162.6 (68% fewer) with equivalent detections.
+- The top-ranked feature was a truly drifting one in 98.4% of detections (precision@k 0.75 against 0.31 by chance).
+- Online detectors (LSDD, MMD and CVM-Online) detect drift sooner but raise several times more false alarms. EADD is a low-false-alarm monitor, not the fastest detector.
+- The AUC gate of 0.7 sets a floor on the size of change EADD can see; very small shifts are missed.
+
+## Use EADD from an AI assistant
+
+EADD ships an [MCP](https://modelcontextprotocol.io) server with one tool, `detect_drift(csv_path, columns?)`. Any assistant that supports MCP can call it on a file on your computer.
+
+**Claude Code**: install the plugin (MCP server and skill together):
+
+```
+/plugin marketplace add NusratBegum/eadd
+/plugin install eadd@eadd
+```
+
+**Claude Desktop, Cursor, Gemini CLI, and other MCP clients**: add this to the client's MCP settings (`mcpServers`):
+
+```json
+{ "mcpServers": { "eadd": { "command": "uvx", "args": ["--from", "eadd[mcp]", "eadd-mcp"] } } }
+```
+
+**ChatGPT and other clients that need a remote server**: run `eadd-mcp --http` (streamable HTTP on port 8000) where your data lives, and add its URL as a connector.
+
+For assistants without MCP, [`llms.txt`](llms.txt) describes the package for language models, and [`AGENTS.md`](AGENTS.md) tells coding agents how to work in this repository.
 
 ## Development
 
 ```bash
-pip install -e ".[dev]"
-python -m pytest -v                 # stable stream, abrupt detection, attribution, reproducibility
-python examples/build_demo.py       # regenerate demo/data.json
-python -m http.server -d demo 8000  # view the demo locally
+uv sync                          # creates .venv with the dev tools
+uv run pytest                    # about a minute
+uv run python examples/build_demo.py   # rebuilds demo/data.json
+python -m http.server -d demo 8000     # view the demo locally
 ```
 
-```
-src/eadd/detector.py   # the detector
-src/eadd/synthetic.py  # stable / abrupt / gradual / incremental / recurring streams
-tests/                 # pytest suite (runs on Python 3.10–3.12 in CI)
-examples/build_demo.py # runs EADD on all streams, writes demo/data.json
-demo/                  # static Chart.js demo deployed on Vercel
-```
+| Path | What it is |
+|---|---|
+| `src/eadd/detector.py` | The detector |
+| `src/eadd/cli.py` | The `eadd` command |
+| `src/eadd/mcp_server.py` | The `eadd-mcp` server |
+| `src/eadd/synthetic.py` | Stable, abrupt, gradual, incremental and recurring test streams |
+| `skills/eadd/SKILL.md`, `.claude-plugin/` | Claude skill and plugin |
+| `demo/` | Static web demo, deployed on Vercel |
 
 ## Citation
 
@@ -87,8 +133,8 @@ demo/                  # static Chart.js demo deployed on Vercel
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE). Free for research, teaching and personal use; contact me for commercial use.
+[PolyForm Noncommercial 1.0.0](LICENSE): free for research, teaching and personal use. For commercial use, open an issue to get in touch.
 
-## Author
+## Credits
 
-Nusrat Begum · M.Sc. Computer Science, Mahidol University (MUICT) · [nusratbegum.dev](https://nusratbegum.dev) · [GitHub](https://github.com/NusratBegum)
+Built by [Nusrat Begum](https://nusratbegum.dev) ([GitHub](https://github.com/NusratBegum)), M.Sc. student at the Faculty of ICT, Mahidol University, advised by Asst. Prof. Thanapon Noraset. The JCSSE 2026 paper is joint work with Phaphontee Yamchote, Chainarong Amornbunchornvej and Thanapon Noraset. EADD builds on D3 (Gözüaçık et al., 2019), the classifier two-sample test (Lopez-Paz and Oquab, 2017), LightGBM and SHAP; the thesis benchmark uses the detectors and streams of [Lukats et al. (2024)](https://github.com/DFKI-NI/unsupervised-concept-drift-detection).

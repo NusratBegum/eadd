@@ -1,0 +1,13 @@
+{
+  "name": "eadd",
+  "version": "1.0.0",
+  "description": "Label-free feature drift detection for tabular data streams: MCP server and skill for the EADD detector.",
+  "author": { "name": "Nusrat Begum", "url": "https://github.com/NusratBegum" },
+  "homepage": "https://github.com/NusratBegum/eadd",
+  "repository": "https://github.com/NusratBegum/eadd",
+  "license": "LicenseRef-PolyForm-Noncommercial-1.0.0",
+  "keywords": ["drift detection", "mlops", "monitoring", "data quality"],
+  "mcpServers": {
+    "eadd": { "command": "uvx", "args": ["--from", "eadd[mcp]", "eadd-mcp"] }
+  }
+}

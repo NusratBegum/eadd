@@ -1,10 +1,8 @@
-# SPDX-FileCopyrightText: 2026 Nusrat Begum <rupunzelnusrat5@gmail.com>
+# SPDX-FileCopyrightText: 2026 Nusrat Begum
 # SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
-"""EADD: Enhanced Adversarial Drift Detection for unsupervised feature drift monitoring."""
+"""EADD: Enhanced Adversarial Drift Detection, label-free feature drift detection for data streams."""
 
-from eadd.detector import ExplainableAdversarialDriftDetector
+from eadd.detector import EADD, EnhancedAdversarialDriftDetector
 
-EADD = ExplainableAdversarialDriftDetector
-
-__all__ = ["EADD", "ExplainableAdversarialDriftDetector"]
+__all__ = ["EADD", "EnhancedAdversarialDriftDetector"]
 __version__ = "1.0.0"

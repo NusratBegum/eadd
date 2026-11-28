@@ -63,7 +63,7 @@
   <div class="steps">
     <div class="step"><b>1 · Windows</b>Reservoir-sampled reference (500) vs sliding current window (200)</div>
     <div class="step"><b>2 · Classifier test</b>LightGBM, 5-fold CV AUC every 50 samples</div>
-    <div class="step"><b>3 · Confirm</b>AUC &gt; 0.7 triggers an adaptive sequential permutation test (α = 0.05)</div>
+    <div class="step"><b>3 · Confirm</b>AUC ≥ 0.7 is tested against earlier windows of the same stream (history null), stopping early once the decision is clear (α = 0.05)</div>
     <div class="step"><b>4 · Explain</b>TreeSHAP ranks the features behind the drift, then the reference resets</div>
   </div>
 
@@ -84,7 +84,7 @@
     </table>
   </section>
 
-  <p class="notes">Each chart shows one run with seed 42; numbers vary a little with the seed. On the recurring stream EADD confirms the first change. Its long-memory reservoir then mixes both concepts, so the later switches back and forth are not flagged in this run. The thesis benchmark on 13 real-world streams and seven baseline detectors lives in the <a href="https://github.com/NusratBegum/unsupervised-concept-drift-detection">experiments repository</a>.</p>
+  <p class="notes">Each chart shows one run with seed 3000; numbers vary a little with the seed. The thesis evaluation on 34 streams, 21 of them with drift, against D3 and D3-LightGBM is in the <a href="https://github.com/NusratBegum/unsupervised-concept-drift-detection">experiments repository</a>.</p>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -155,7 +155,7 @@
           onHover: (_, els) => {
             const el = els.find((e) => e.datasetIndex === 1);
             const d = el && detMap.get(r.detections[el.index].t);
-            if (d) detail.textContent = `Drift at ${d.t.toLocaleString()}: p = ${d.p_value} after ${d.permutations} permutations · top features ${Object.entries(d.top_features).map(([k, v]) => `${k} ${v}%`).join(', ')}`;
+            if (d) detail.textContent = `Drift at ${d.t.toLocaleString()}: p = ${d.p_value} after ${d.null_draws} null windows · top features ${Object.entries(d.top_features).map(([k, v]) => `${k} ${v}%`).join(', ')}`;
           },
           scales: {
             x: { type: 'linear', min: 0, max: settings.n_samples, ticks: { color: tick, maxTicksLimit: 7, callback: (v) => v.toLocaleString() }, grid: { display: false }, border: { color: grid } },
@@ -166,7 +166,7 @@
       });
       if (r.detections.length) {
         const d = r.detections[0];
-        detail.textContent = `First detection at ${d.t.toLocaleString()}: p = ${d.p_value} after ${d.permutations} permutations · top features ${Object.entries(d.top_features).map(([k, v]) => `${k} ${v}%`).join(', ')}`;
+        detail.textContent = `First detection at ${d.t.toLocaleString()}: p = ${d.p_value} after ${d.null_draws} null windows · top features ${Object.entries(d.top_features).map(([k, v]) => `${k} ${v}%`).join(', ')}`;
       }
     });
 
