@@ -1,6 +1,6 @@
 # EADD
 
-> EADD (Enhanced Adversarial Drift Detection) is a Python package that detects feature drift, a change in the distribution P(X) of a model's input data, in a stream of unlabelled rows, and says which features changed. Install with `pip install eadd`. It is the detector of an M.Sc. thesis at Mahidol University (2026) and an IEEE JCSSE 2026 paper.
+> EADD (Enhanced Adversarial Drift Detection) is a Python package that detects feature drift, a change in the distribution P(X) of a model's input data, in a stream of unlabelled rows, and ranks the features that separate the windows. See the [installation instructions](https://github.com/NusratBegum/eadd#install). It is the detector of an M.Sc. thesis at Mahidol University (2026) and an IEEE JCSSE 2026 paper.
 
 Use EADD when a user has tabular data in arrival order (logs, sensor readings, model inputs over time) and asks whether or when the data changed, or which features changed. Do not use it for labelled concept drift (a change in P(y|X)), for univariate series, or for raw images or text.
 
@@ -8,7 +8,7 @@ Use EADD when a user has tabular data in arrival order (logs, sensor readings, m
 
 - Command line: `eadd detect data.csv --columns a b c --json` prints one JSON object per alarm: `t` (row index, 0-based, counting data rows), `auc`, `p_value`, `null_draws`, `features` (percent share of the attribution, largest first). Every chosen column must be numeric. Rows must be oldest first.
 - Python: `from eadd import EADD; d = EADD(seed=0)`; call `d.update({"a": 1.0, "b": 2.0})` per row; it returns True on an alarm; then `d.get_last_report()`.
-- MCP: `uvx --from "eadd[mcp]" eadd-mcp` starts a stdio MCP server with the tool `detect_drift(csv_path, columns=None, seed=0, reference_window=500, current_window=200, check_every=50)`. `eadd-mcp --http` serves streamable HTTP on port 8000.
+- MCP: `uvx --from "eadd[mcp] @ git+https://github.com/NusratBegum/eadd" eadd-mcp` starts a stdio MCP server with the tool `detect_drift(csv_path, columns=None, seed=0, reference_window=500, current_window=200, check_every=50)`. `eadd-mcp --http` serves streamable HTTP on port 8000.
 
 ## How to read the output
 
