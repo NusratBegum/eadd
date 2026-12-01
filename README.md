@@ -5,7 +5,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%E2%80%933.13-3776AB)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-lightgrey)](LICENSE)
 
-EADD tells you **when** the input data of a machine learning model has changed and **which features** changed, without needing labels.
+EADD flags changes in a model’s input data and ranks the features that distinguish recent observations from the reference, without needing outcome labels.
 
 **[Live demo](https://eadd-demo.vercel.app)** · **[Paper (IEEE JCSSE 2026)](https://ieeexplore.ieee.org/document/11596765)** · **[Thesis experiments](https://github.com/NusratBegum/unsupervised-concept-drift-detection)**
 
@@ -16,11 +16,10 @@ This package is the detector of my M.Sc. thesis, *Enhanced Adversarial Drift Det
 ## Install
 
 ```bash
-pip install eadd            # or: uv add eadd
-pip install "eadd[mcp]"     # adds the MCP server for AI assistants
+pip install "eadd @ git+https://github.com/NusratBegum/eadd"
+# Include the MCP server for AI assistants
+pip install "eadd[mcp] @ git+https://github.com/NusratBegum/eadd"
 ```
-
-Until the first PyPI release, install from GitHub: `pip install "eadd[mcp] @ git+https://github.com/NusratBegum/eadd"`.
 
 ## Use it
 
@@ -76,7 +75,7 @@ Final evaluation on 34 streams (21 with drift, the others without drift, 6 of th
 
 - Sequential stopping drew 51.9 null windows per test instead of 162.6 (68% fewer) with equivalent detections.
 - The top-ranked feature was a truly drifting one in 98.4% of detections (precision@k 0.75 against 0.31 by chance).
-- Online detectors (LSDD, MMD and CVM-Online) detect drift sooner but raise several times more false alarms. EADD is a low-false-alarm monitor, not the fastest detector.
+- On gradual and incremental streams, CVM-Online and LSDD-Online detected changes sooner on average (224 and 365 samples) than EADD (443). MMD-Online took 463 samples. The three online detectors raised 6.88–9.88 false alarms per drift stream compared with 1.52 for EADD.
 - The AUC gate of 0.7 sets a floor on the size of change EADD can see; very small shifts are missed.
 
 ## Use EADD from an AI assistant
@@ -93,7 +92,7 @@ EADD ships an [MCP](https://modelcontextprotocol.io) server with one tool, `dete
 **Claude Desktop, Cursor, Gemini CLI, and other MCP clients**: add this to the client's MCP settings (`mcpServers`):
 
 ```json
-{ "mcpServers": { "eadd": { "command": "uvx", "args": ["--from", "eadd[mcp]", "eadd-mcp"] } } }
+{ "mcpServers": { "eadd": { "command": "uvx", "args": ["--from", "eadd[mcp] @ git+https://github.com/NusratBegum/eadd", "eadd-mcp"] } } }
 ```
 
 **ChatGPT and other clients that need a remote server**: run `eadd-mcp --http` (streamable HTTP on port 8000) where your data lives, and add its URL as a connector.
